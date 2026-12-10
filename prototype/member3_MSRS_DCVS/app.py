@@ -42,7 +42,6 @@ DEMO_FARMERS = ["demo-farmer-01", "demo-farmer-02", "demo-farmer-03"]
 
 st.set_page_config(
     page_title="Crowding-Aware Crop Recommendation Engine",
-    page_icon="🌾",
     layout="wide",
 )
 
@@ -100,7 +99,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.title("🌾 Crowding-Aware Crop Recommendation System")
+st.title("Crowding-Aware Crop Recommendation System")
 st.markdown(
     "**SLIIT Research Project J26-DS-322 | Member 3 Prototype**  \n"
     "*Proactively evaluates market saturation risk to prevent the Cobweb price crash and recommends optimal crop alternatives.*"
@@ -113,7 +112,7 @@ if "confirmation_key" not in st.session_state:
 # Sidebar: Location Environmental Profile & Suitability
 # ---------------------------------------------------------
 with st.sidebar:
-    st.header("📍 Planting Area & Climate")
+    st.header("Planting Area & Climate")
     selected_district = st.selectbox(
         "Select Planting District",
         SUPPORTED_DISTRICTS,
@@ -157,7 +156,7 @@ with st.sidebar:
         st.caption(f"**Soil:** {area_profile.get('soil_type', 'N/A')}")
         st.divider()
 
-    st.subheader("🌱 Agro-Climatic Suitability")
+    st.subheader("Agro-Climatic Suitability")
     use_climate_model = st.checkbox(
         "Auto-derive suitability from climate & soil",
         value=True,
@@ -205,7 +204,7 @@ with st.form("farmer_proposal"):
     with c4:
         st.write("")
         st.write("")
-        assessed = st.form_submit_button("🔍 Evaluate Viability & Recommendation", use_container_width=True)
+        assessed = st.form_submit_button("Evaluate Viability & Recommendation", use_container_width=True)
 
 assessment_payload = {
     "district": selected_district,
@@ -266,7 +265,7 @@ if "assessment" in st.session_state:
     if not is_high_risk:
         st.subheader("2. Recommendation")
         st.success(
-            f"✅ **RECOMMENDATION: PROCEED WITH {crop.upper()}**  \n\n"
+            f"**RECOMMENDATION: PROCEED WITH {crop.upper()}**  \n\n"
             f"**Safe Cultivation Zone:** Current market commitments plus your proposed area "
             f"({requested['proposed_total_area_ha']:.1f} ha) will utilize **{pressure_ratio * 100:.1f}%** of market capacity "
             f"({requested['reference_capacity_ha']:.0f} ha).  \n"
@@ -284,7 +283,7 @@ if "assessment" in st.session_state:
     else:
         st.subheader("2. Recommendation & Alternative")
         st.error(
-            f"🚨 **RECOMMENDATION: DO NOT PLANT {crop.upper()} — HIGH MARKET SATURATION RISK DETECTED**  \n\n"
+            f"**RECOMMENDATION: DO NOT PLANT {crop.upper()} — HIGH MARKET SATURATION RISK DETECTED**  \n\n"
             f"Current commitments plus your proposed area ({requested['proposed_total_area_ha']:.1f} ha) will reach "
             f"**{pressure_ratio * 100:.1f}%** of market capacity ({requested['reference_capacity_ha']:.0f} ha).  \n"
             f"Risk Score: **{pressure_score:.2f} (High / Critical)**. Planting this crop will induce the "
@@ -300,7 +299,7 @@ if "assessment" in st.session_state:
                 f"""
                 <div style="background-color: #f0fdf4; border: 2px solid #86efac; border-radius: 10px; padding: 1.25rem; margin-top: 1rem; margin-bottom: 1.25rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <h3 style="margin: 0; color: #166534;">🔄 Recommended Alternative: Switch to {alt_crop.upper()}</h3>
+                        <h3 style="margin: 0; color: #166534;">Recommended Alternative: Switch to {alt_crop.upper()}</h3>
                         <span class="badge-safe">Safe Capacity & High Viability</span>
                     </div>
                     <p style="margin-top: 0.5rem; color: #14532d; font-size: 1rem;">
@@ -312,12 +311,12 @@ if "assessment" in st.session_state:
             )
 
             # Comparative Metrics Table
-            st.markdown("#### ⚖️ Decision Comparison: Requested vs Recommended Alternative")
+            st.markdown("#### Decision Comparison: Requested vs Recommended Alternative")
             comp_df = pd.DataFrame([
                 {
                     "Decision Factor": "Market Saturation Risk",
-                    f"Requested: {crop.title()}": f"🚨 High ({pressure_score:.2f})",
-                    f"Recommended Alternative: {alt_crop.title()}": f"✅ {alt_pressure['label'].title()} ({alt_pressure['score']:.2f})",
+                    f"Requested: {crop.title()}": f"High ({pressure_score:.2f})",
+                    f"Recommended Alternative: {alt_crop.title()}": f"{alt_pressure['label'].title()} ({alt_pressure['score']:.2f})",
                 },
                 {
                     "Decision Factor": "Market Capacity Utilization",
@@ -351,7 +350,7 @@ if "assessment" in st.session_state:
                     alloc_alt = next((a for a in allocs if a["crop"] != crop), None)
                     if alloc_req and alloc_alt:
                         st.info(
-                            f"💡 **Land-Splitting Hedging Alternative:** If you still wish to grow some {crop.title()}, you can hedge your risk: "
+                            f"**Land-Splitting Hedging Alternative:** If you still wish to grow some {crop.title()}, you can hedge your risk: "
                             f"plant **{alloc_req['allocated_area_ha']:.1f} ha of {crop.title()}** (safe quota) and **{alloc_alt['allocated_area_ha']:.1f} ha of {alloc_alt['crop'].title()}** "
                             f"(hedging crop) to reduce saturation risk by **{portfolio_info.get('estimated_risk_reduction_pct', 0):.1f}%**."
                         )
@@ -395,7 +394,7 @@ if "assessment" in st.session_state:
             harvest_date = st.date_input("Expected Harvest Date", value=date.today() + pd.Timedelta(days=90))
             confirmed_check = st.checkbox("I confirm this planting commitment on behalf of the farmer", value=True)
 
-        submit_commitment = st.form_submit_button("💾 Save Confirmed Commitment", use_container_width=True)
+        submit_commitment = st.form_submit_button("Save Confirmed Commitment", use_container_width=True)
 
     if submit_commitment:
         if not confirmed_check:
@@ -445,7 +444,7 @@ if "assessment" in st.session_state:
 
             if saved_id:
                 st.success(
-                    f"🎉 **Commitment #{saved_id} successfully confirmed and registered in SQLite!**  \n"
+                    f"**Commitment #{saved_id} successfully confirmed and registered in SQLite!**  \n"
                     f"Registered **{committed_area:.1f} ha** of **{chosen_crop.title()}** for farmer **{farmer_ref}** "
                     f"in **{selected_district.replace('_', ' ').title()}** ({season} season).  \n"
                     f"Market aggregate commitments are now updated."
@@ -456,18 +455,18 @@ if "assessment" in st.session_state:
     # 4. Optional: Multi-Paradigm Research Models (Collapsed)
     # ---------------------------------------------------------
     st.write("")
-    with st.expander("🔬 View Advanced Multi-Paradigm Research Models & Calibration (Optional)", expanded=False):
+    with st.expander("View Advanced Multi-Paradigm Research Models & Calibration (Optional)", expanded=False):
         st.caption("Inspect and compare how 5 distinct academic and operational solutions formulate crop recommendations.")
 
         tab_overview, tab_topsis, tab_bpr, tab_portfolio, tab_softmax, tab_baseline, tab_climate, tab_trainer = st.tabs([
-            "📊 Approach Comparison Matrix",
-            "🎯 MCDM / TOPSIS",
-            "🚜 Non-Linear BPR & Crop Similarity",
-            "💼 Portfolio Land-Splitting",
-            "🌐 Softmax Load Balancing",
-            "⚖️ Baseline Weighted DCVS",
-            "🗺️ Climate Suitability Breakdown",
-            "🧠 Data-Driven Weight Trainer",
+            "Approach Comparison Matrix",
+            "MCDM / TOPSIS",
+            "Non-Linear BPR & Crop Similarity",
+            "Portfolio Land-Splitting",
+            "Softmax Load Balancing",
+            "Baseline Weighted DCVS",
+            "Climate Suitability Breakdown",
+            "Data-Driven Weight Trainer",
         ])
 
         # Tab 1: Comparison Matrix
@@ -566,7 +565,7 @@ if "assessment" in st.session_state:
                             f"{alloc['allocated_area_ha']:.1f} ha ({alloc['allocation_pct']}%)",
                         )
                         st.caption(alloc["role"])
-                st.info(f"💡 Strategy Insight: {portfolio_info.get('explanation', '')}")
+                st.info(f"Strategy Insight: {portfolio_info.get('explanation', '')}")
 
         # Tab 5: Softmax Load Balancing
         with tab_softmax:
@@ -622,10 +621,10 @@ if "assessment" in st.session_state:
 
         # Tab 8: Weight Trainer & Calibration
         with tab_trainer:
-            st.markdown("#### 🧠 Data-Driven Algorithm Weight Derivation & Model Calibration")
+            st.markdown("#### Data-Driven Algorithm Weight Derivation & Model Calibration")
             train_col1, _ = st.columns([1, 3])
             with train_col1:
-                run_training = st.button("🚀 Run Multi-Model Weight Calibration", use_container_width=True)
+                run_training = st.button("Run Multi-Model Weight Calibration", use_container_width=True)
 
             if "trained_weights" not in st.session_state and not run_training:
                 try:
@@ -640,14 +639,17 @@ if "assessment" in st.session_state:
                     try:
                         from member3.weight_trainer import train_all_models
                         st.session_state.trained_weights = train_all_models()
-                        st.success("Calibration complete across all 4 paradigms!")
+                        st.success("Calibration complete across all weight models!")
                     except Exception as ex:
                         st.error(f"Training failed: {ex}")
 
             if "trained_weights" in st.session_state:
                 tw_data = st.session_state.trained_weights
                 p_stats = tw_data.get("price_statistics", {})
-                models = tw_data.get("derived_models", {})
+                hidden_models = {"critic_method", "cobweb_simulation"}
+                models = {
+                    k: v for k, v in tw_data.get("derived_models", {}).items() if k not in hidden_models
+                }
 
                 st.markdown("##### 1. Empirical Wholesale Price Volatility")
                 stat_rows = [
@@ -661,3 +663,65 @@ if "assessment" in st.session_state:
                     for crop_name, stat in p_stats.items()
                 ]
                 st.dataframe(pd.DataFrame(stat_rows), hide_index=True, use_container_width=True)
+
+                st.markdown("##### 2. Derived DCVS Parameter Weights")
+                baseline_w = tw_data.get("heuristic_baseline", {})
+                weight_rows = [
+                    {
+                        "Model": m.get("model_name", key.replace("_", " ").title()),
+                        "Price Weight": m.get("price_weight", 0),
+                        "Suitability Weight": m.get("suitability_weight", 0),
+                        "Pressure Weight": m.get("pressure_weight", 0),
+                        "BPR α": m.get("bpr_alpha", 0),
+                        "BPR β": m.get("bpr_beta", 0),
+                    }
+                    for key, m in models.items()
+                ]
+                if baseline_w:
+                    weight_rows.append({
+                        "Model": "Heuristic Baseline (Active Default)",
+                        "Price Weight": baseline_w.get("price_weight", 0),
+                        "Suitability Weight": baseline_w.get("suitability_weight", 0),
+                        "Pressure Weight": baseline_w.get("pressure_weight", 0),
+                        "BPR α": None,
+                        "BPR β": None,
+                    })
+                df_weights = pd.DataFrame(weight_rows)
+                st.dataframe(
+                    df_weights.style.format(
+                        {
+                            "Price Weight": "{:.3f}",
+                            "Suitability Weight": "{:.3f}",
+                            "Pressure Weight": "{:.3f}",
+                            "BPR α": "{:.3f}",
+                            "BPR β": "{:.2f}",
+                        },
+                        na_rep="—",
+                    ),
+                    hide_index=True,
+                    use_container_width=True,
+                )
+                st.bar_chart(
+                    df_weights.set_index("Model")[["Price Weight", "Suitability Weight", "Pressure Weight"]],
+                    stack=False,
+                    horizontal=True,
+                    use_container_width=True,
+                )
+
+                bpr_fit = tw_data.get("fitted_bpr_parameters", {})
+                if bpr_fit:
+                    st.caption(
+                        f"Fitted BPR elasticity parameters: α = {bpr_fit.get('alpha', 0):.3f}, "
+                        f"β = {bpr_fit.get('beta', 0):.2f}"
+                    )
+
+                st.markdown("##### 3. Model Details")
+                for key, m in models.items():
+                    with st.expander(m.get("model_name", key.replace("_", " ").title())):
+                        st.write(m.get("description", ""))
+                        w1, w2, w3 = st.columns(3)
+                        w1.metric("Price Weight", f"{m.get('price_weight', 0):.3f}")
+                        w2.metric("Suitability Weight", f"{m.get('suitability_weight', 0):.3f}")
+                        w3.metric("Pressure Weight", f"{m.get('pressure_weight', 0):.3f}")
+                        if m.get("metrics"):
+                            st.json(m["metrics"])
