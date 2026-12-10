@@ -29,9 +29,9 @@ def extent(crop: str) -> pd.DataFrame:
     return pd.DataFrame(columns, index=rows.iloc[:, 0].to_numpy()).T.sort_index()
 
 
-@lru_cache(maxsize=1)
-def prices() -> dict[str, pd.Series]:
-    """Weekly wholesale price per crop: geometric mean across locations.
+@lru_cache(maxsize=None)
+def prices(markets: tuple[str, ...] | None = None) -> dict[str, pd.Series]:
+    """Weekly wholesale price per crop: geometric mean across locations (all, or `markets`).
 
     Index is year * 52 + week - 1, so consecutive weeks are consecutive numbers.
     """
@@ -40,6 +40,8 @@ def prices() -> dict[str, pd.Series]:
     sheet["year"] = pd.to_numeric(sheet["year"], errors="coerce")
     sheet = sheet.dropna(subset=["year"])
     sheet["variety"] = sheet["variety"].astype(str).str.strip().str.upper()
+    if markets:
+        sheet = sheet[sheet["location"].astype(str).str.strip().str.upper().isin(markets)]
     weeks = [c for c in sheet.columns if str(c).startswith("W") and str(c)[1:].isdigit()]
     long = sheet.melt(["year", "variety"], weeks, "week", "price")
     long["price"] = pd.to_numeric(long["price"], errors="coerce")

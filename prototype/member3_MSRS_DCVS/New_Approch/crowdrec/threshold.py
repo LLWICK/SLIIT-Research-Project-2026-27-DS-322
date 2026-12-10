@@ -67,7 +67,7 @@ def _predict(name: str, train: pd.DataFrame, area: float, crop_index: int) -> fl
         return float(np.interp(area, steps_x, steps_y))
     pooled = name == "ridge pooled"
     groups = train.group.to_numpy() if pooled else np.zeros(len(train), dtype=int)
-    weights = _line(x, price, groups, len(config.CROPS) if pooled else 1)
+    weights = _line(x, price, groups, len(config.DCS_CROPS) if pooled else 1)
     return float(weights[crop_index if pooled else 0] + weights[-1] * area)
 
 
@@ -75,14 +75,14 @@ MODELS = ["ridge", "ridge pooled", "logistic crash", "isotonic"]
 
 
 def _training_data(name: str, crop: str) -> pd.DataFrame:
-    crops = list(config.CROPS) if name == "ridge pooled" else [crop]
-    return pd.concat([history(c).assign(group=list(config.CROPS).index(c)) for c in crops], ignore_index=True)
+    crops = list(config.DCS_CROPS) if name == "ridge pooled" else [crop]
+    return pd.concat([history(c).assign(group=config.DCS_CROPS.index(c)) for c in crops], ignore_index=True)
 
 
 def _skill(name: str, crop: str) -> tuple[float | None, int]:
     """1 - model error / baseline error, using only earlier, published seasons."""
     own, data = history(crop), _training_data(name, crop)
-    crop_index = list(config.CROPS).index(crop)
+    crop_index = config.DCS_CROPS.index(crop)
     errors, base_errors = [], []
     for row in own.itertuples():
         known = data[data.time < row.time - config.PUBLICATION_LAG_SEASONS]
@@ -105,7 +105,7 @@ def _limit_ratio(name: str, crop: str) -> tuple[float | None, str]:
     """Area ratio at which the model reaches a crash, within observed areas."""
     data, own = _training_data(name, crop), history(crop)
     grid = np.linspace(np.log(own.area_ratio.min()), np.log(own.area_ratio.max()), 200)
-    predictions = np.array([_predict(name, data, g, list(config.CROPS).index(crop)) for g in grid])
+    predictions = np.array([_predict(name, data, g, config.DCS_CROPS.index(crop)) for g in grid])
     if name == "logistic crash":
         rising, crashed = predictions[-1] > predictions[0], predictions >= config.CRASH_PROBABILITY_LIMIT
     else:

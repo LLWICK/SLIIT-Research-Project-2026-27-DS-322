@@ -1,9 +1,11 @@
 """Streamlit app. Run from this folder: streamlit run app.py"""
 
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
-from crowdrec import config, data, model, store, threshold
+from crowdrec import config, data, forecasts, model, simulate, store, threshold
 
 st.set_page_config(page_title="Crowd-aware crop recommender", layout="wide")
 st.title("Crowd-aware crop recommender")
@@ -15,72 +17,99 @@ year = int(middle.number_input("Harvest year", min_value=2027, max_value=2035, v
 districts = sorted(d for d in data.extent("leeks").columns if d != "National Total")
 district = right.selectbox("District", districts, index=districts.index("Nuwara Eliya"))
 
-farmer_tab, expert_tab, model_tab = st.tabs(["Recommendation", "Agriculture expert", "Threshold models"])
+farmer_tab, expert_tab, sim_tab, model_tab = st.tabs(
+    ["Recommendation", "Agriculture expert", "Simulation", "Threshold models"]
+)
 
 with expert_tab:
     st.write(f"National area planted so far, {season} {year}. All crops start at 0 ha.")
-    saved = store.planted(season, year)
+    st.caption(
+        "Leave out commitments made in this app. Where the limit is a DoA target, enter DoA figures: "
+        "DoA and DCS areas differ and must not be mixed."
+    )
+    saved = store.reports(season, year)
     with st.form("planted"):
-        entries = {
-            crop: st.number_input(
-                f"{crop.title()} (ha)", min_value=0.0, value=float(saved[crop]), step=10.0, key=f"{crop}-{season}-{year}"
+        as_of = st.date_input("Figures are as of", value=date.today())
+        entries = {}
+        for crop in config.CROPS:
+            limit = model.limit_for(crop, season, year)
+            help_text = f"Limit: {limit['hectares']:.0f} ha ({limit['basis']})" if limit else "No limit available"
+            entries[crop] = st.number_input(
+                f"{crop.title()} (ha)", min_value=0.0, value=float(saved[crop][0]), step=10.0, key=f"{crop}-{season}-{year}"
             )
-            for crop in config.CROPS
-        }
+            st.caption(help_text)
         if st.form_submit_button("Save"):
             for crop, hectares in entries.items():
-                store.set_planted(crop, season, year, hectares)
+                store.set_report(crop, season, year, hectares, as_of)
             st.success("Saved.")
 
 with farmer_tab:
     proposed = st.number_input("Area you plan to plant (ha)", min_value=0.1, value=1.0, step=0.5)
-    forecasts = {}
-    st.caption("Without entered forecasts a placeholder (last observed harvest price) is used, so the ranking says little.")
-    with st.expander("Forecast harvest prices (optional, from the price forecasting component)"):
-        for crop in config.CROPS:
-            value = st.number_input(f"{crop.title()} forecast (Rs/kg, 0 = placeholder)", min_value=0.0, value=0.0)
-            if value:
-                forecasts[crop] = value
+    source = st.radio("Price basis", ["Component 2 forecast", "Placeholder (last observed harvest)"], horizontal=True)
+    horizon = None
+    if source.startswith("Component"):
+        horizon = st.selectbox("Forecast horizon (weeks)", forecasts.horizons(), index=len(forecasts.horizons()) - 1)
+        st.warning(
+            "These forecasts were issued in September 2025. They do not cover the "
+            f"{season} {year} harvest, so use them for demonstration only."
+        )
 
-    result = model.recommend(district, season, year, proposed, store.planted(season, year), forecasts)
-    if not result["ranked"]:
+    reports, committed = store.reports(season, year), store.committed(season, year)
+    result = model.recommend(district, season, year, proposed, reports, committed, horizon)
+    ranked = result["ranked"]
+    if not ranked:
         st.warning("No crop can be scored for this district and season.")
     else:
-        best = result["ranked"][0]
-        st.subheader(f"Top ranked: {best['crop'].title()}")
+        st.subheader(f"Recommended: {ranked[0]['crop'].title()}")
+        st.caption("Crops with room under their limit come first, best score first.")
         st.dataframe(
             pd.DataFrame(
                 [
                     {
-                        "Crop": item["crop"].title(),
-                        "Score (50 = normal market)": item["score"],
-                        "Score ignoring crowding": item["score_without_crowding"],
-                        "Planted so far (ha)": item["current_ha"],
-                        "Limit (ha)": item["limit_ha"],
-                        "Headroom (ha)": item["headroom_ha"],
-                        "Forecast (Rs/kg)": item["forecast_price"],
-                        "Normal (Rs/kg)": item["normal_price"],
+                        "Crop": r["crop"].title(),
+                        "Score (50 = normal)": r["score"],
+                        "Score ignoring crowding": r["score_without_crowding"],
+                        "Expected total (ha)": r["expected_total_ha"],
+                        "Limit (ha)": r["limit_ha"],
+                        "Headroom (ha)": r["headroom_ha"],
+                        "Forecast (Rs/kg)": r["forecast_price"],
+                        "Normal (Rs/kg)": r["normal_price"],
                     }
-                    for item in result["ranked"]
+                    for r in ranked
                 ]
             ),
             hide_index=True,
         )
-        for item in result["ranked"]:
-            name = item["crop"].title()
-            if item["share_of_limit"] > 1:
-                st.error(f"{name}: with your area, planting reaches {item['share_of_limit']:.0%} of the limit.")
-            years = ", ".join(map(str, item["reference_years"]))
+        for r in ranked:
+            name = r["crop"].title()
+            if r["share_of_limit"] > 1:
+                st.error(f"{name}: with your area, planting reaches {r['share_of_limit']:.0%} of the limit.")
+            interval = f" (range {r['forecast_range'][0]:.0f} to {r['forecast_range'][1]:.0f})" if r["forecast_range"] else ""
             st.caption(
-                f"**{name}**: limit from {item['limit_basis']}, using {years}. "
-                f"Forecast: {item['forecast_source']}. "
-                f"History: {item['history_crashes']} crashes in {item['history_seasons']} seasons."
+                f"**{name}**: limit: {r['limit_basis']}. Expected total: {r['total_basis']}. "
+                f"Price: {r['forecast_source']}{interval}."
             )
-        if any(item["limit_basis"].startswith("mean") for item in result["ranked"]):
-            st.info(
-                "Where no model passed its test, the limit is the average of recent seasons, used as a caution level. "
-                "See the Threshold models tab."
-            )
+
+        st.divider()
+        st.subheader("Confirm a planting commitment")
+        st.caption("Demonstration entries are simulated, not real farmer decisions.")
+        with st.form("commit", clear_on_submit=True):
+            farmer = st.text_input("Farmer reference", value="demo-farmer")
+            crop = st.selectbox("Crop", [r["crop"] for r in ranked], format_func=str.title)
+            if st.form_submit_button(f"Confirm {proposed:g} ha"):
+                if farmer.strip():
+                    store.add_commitment(farmer.strip(), district, crop, season, year, proposed)
+                    st.rerun()
+                st.error("Enter a farmer reference.")
+
+    existing = store.commitments(season, year)
+    if existing:
+        st.write(f"Confirmed commitments, {season} {year}")
+        st.dataframe(pd.DataFrame(existing)[["id", "farmer", "district", "crop", "hectares"]], hide_index=True)
+        chosen = st.selectbox("Commitment to cancel", [c["id"] for c in existing])
+        if st.button("Cancel commitment"):
+            store.cancel_commitment(chosen)
+            st.rerun()
     for crop, reason in result["excluded"].items():
         st.caption(f"Not ranked: {crop.title()} ({reason}).")
 
@@ -89,7 +118,7 @@ with model_tab:
         "Each model is tested on seasons later than those it learned from. Skill above 0 beats ignoring area; "
         f"at least {config.MIN_SKILL:.2f} is needed to set a limit."
     )
-    for crop in config.CROPS:
+    for crop in config.DCS_CROPS:
         st.subheader(crop.title())
         st.dataframe(
             pd.DataFrame(
@@ -106,3 +135,22 @@ with model_tab:
             ),
             hide_index=True,
         )
+
+with sim_tab:
+    st.write(
+        f"Simulated farmers, {season} {year}. Compares planting above the limits when a share of land follows "
+        "each strategy. These are not real farmer decisions, and prices and crashes are not simulated."
+    )
+    basis = st.radio("Prices used", ["Component 2 forecast", "Placeholder"], horizontal=True, key="sim_basis")
+    demand = st.slider("Land seeking a crop, as a multiple of the limits", 0.5, 1.5, config.SIM_DEMAND, 0.1)
+    sees_all = st.checkbox("Expert reports let the system see farmers who do not use it", value=True)
+    if st.button("Run simulation"):
+        horizon_used = max(forecasts.horizons()) if basis.startswith("Component") else None
+        with st.spinner("Simulating..."):
+            table = simulate.compare(season, year, horizon_used, demand, sees_all=sees_all)
+        for others in simulate.OTHERS:
+            st.markdown(f"**Planting above limits (%), when non-adopters plant {others}**")
+            wide = table[table.others == others].pivot_table(index="adoption", columns="strategy", values="excess_pct")
+            wide.index = [f"{a:.0%} adoption" for a in wide.index]
+            st.line_chart(wide[simulate.STRATEGIES], x_label="Adoption", y_label="% above limits")
+            st.dataframe(wide[simulate.STRATEGIES].round(1))
